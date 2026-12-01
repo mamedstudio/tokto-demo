@@ -1,68 +1,126 @@
-import { calculateTakeRate } from "./takeRate";
-import { createDoubleEntry } from "./ledger";
-import { ProductMode } from "@/lib/types";
+import { CONFIG } from "@/data/config";
+import { calculateTakeRate } from "@/engine/takeRate";
+import { cents } from "@/lib/money";
+import { LedgerEntry, ProductMode } from "@/lib/types";
 
-export interface SaleSimulation {
-  txId: string;
-  establishmentId: string;
+export interface SaleEntry {
+  debit: LedgerEntry;
+  credit: LedgerEntry;
+}
+
+export interface SimulatedSale {
+  entries: SaleEntry[];
+  takeRateResult: any;
   offeredPrice: number;
-  mode: ProductMode;
-  takeRateResult: ReturnType<typeof calculateTakeRate>;
-  entries: ReturnType<typeof createDoubleEntry>[];
 }
 
 /**
- * Simula uma venda completa:
- * 1. Calcula Take Rate
- * 2. Gera partidas dobradas (débito do cliente/lojista → crédito nos cofres)
- * 3. Retorna tudo para o store registrar
+ * Simula uma venda e retorna os lançamentos contábeis com horário REAL.
  */
 export function simulateSale(
   establishmentId: string,
-  offeredPrice: number,
+  amount: number,
   mode: ProductMode,
   merchantWalletId: string
-): SaleSimulation {
+): SimulatedSale {
+  const now = new Date();
   const txId = `TX_${Date.now()}`;
-  const takeRateResult = calculateTakeRate(offeredPrice, mode);
+  const takeRateResult = calculateTakeRate(amount, mode);
+  const merchantNet = cents(amount - takeRateResult.takeRateTotal);
 
-  // Partida 1: Cliente/Lojista paga → Fundo Coletivo recebe 2%
-  const entryFund = createDoubleEntry(
-    txId,
-    "RECEIVABLES", // quem deve pagar
-    "W_GENERAL_FUND", // cofre destino
-    takeRateResult.collectiveFund,
-    "SALE_CONFIRMED",
-    `${establishmentId} - Fundo 2%`
-  );
+  const entries: SaleEntry[] = [];
 
-  // Partida 2: Cliente/Lojista paga → Receita Tokto recebe 13%
-  const entryRevenue = createDoubleEntry(
-    txId,
-    "RECEIVABLES",
-    "W_TOKTO_REVENUE",
-    takeRateResult.platformRevenue,
-    "SALE_CONFIRMED",
-    `${establishmentId} - Receita 13%`
-  );
+  // 1. Crédito no cofre do lojista (líquido)
+  entries.push({
+    debit: {
+      id: `LE_D_${Date.now()}_1`,
+      transactionId: txId,
+      walletId: "RECEIVABLES",
+      side: "DEBIT",
+      amount: merchantNet,
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+    credit: {
+      id: `LE_C_${Date.now()}_1`,
+      transactionId: txId,
+      walletId: merchantWalletId,
+      side: "CREDIT",
+      amount: merchantNet,
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+  });
 
-  // Partida 3: Cliente paga preço total → Lojista recebe o líquido
-  const merchantReceives = offeredPrice - takeRateResult.takeRateTotal;
-  const entryMerchant = createDoubleEntry(
-    txId,
-    "RECEIVABLES",
-    merchantWalletId,
-    merchantReceives,
-    "SALE_CONFIRMED",
-    `${establishmentId} - Líquido lojista`
-  );
+  // 2. Crédito no Fundo Coletivo (2%)
+  entries.push({
+    debit: {
+      id: `LE_D_${Date.now()}_2`,
+      transactionId: txId,
+      walletId: "RECEIVABLES",
+      side: "DEBIT",
+      amount: takeRateResult.collectiveFund,
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+    credit: {
+      id: `LE_C_${Date.now()}_2`,
+      transactionId: txId,
+      walletId: "W_GENERAL_FUND",
+      side: "CREDIT",
+      amount: takeRateResult.collectiveFund,
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+  });
+
+  // 3. Crédito na Receita Tokto (13%)
+  entries.push({
+    debit: {
+      id: `LE_D_${Date.now()}_3`,
+      transactionId: txId,
+      walletId: "RECEIVABLES",
+      side: "DEBIT",
+      amount: takeRateResult.platformRevenue,
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+    credit: {
+      id: `LE_C_${Date.now()}_3`,
+      transactionId: txId,
+      walletId: "W_TOKTO_REVENUE",
+      side: "CREDIT",
+      amount: takeRateResult.platformRevenue,
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+  });
+
+  // 4. Débito na origem externa (cliente pagou)
+  entries.push({
+    debit: {
+      id: `LE_D_${Date.now()}_4`,
+      transactionId: txId,
+      walletId: "RECEIVABLES",
+      side: "DEBIT",
+      amount: cents(amount - takeRateResult.takeRateTotal - takeRateResult.collectiveFund - takeRateResult.platformRevenue),
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+    credit: {
+      id: `LE_C_${Date.now()}_4`,
+      transactionId: txId,
+      walletId: "W_EXTERNAL_SOURCE",
+      side: "CREDIT",
+      amount: cents(amount - takeRateResult.takeRateTotal - takeRateResult.collectiveFund - takeRateResult.platformRevenue),
+      sourceType: "SALE_CONFIRMED",
+      createdAt: now.toISOString(),
+    },
+  });
 
   return {
-    txId,
-    establishmentId,
-    offeredPrice,
-    mode,
+    entries,
     takeRateResult,
-    entries: [entryFund, entryRevenue, entryMerchant],
+    offeredPrice: amount,
   };
 }
