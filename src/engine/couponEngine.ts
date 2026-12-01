@@ -19,12 +19,13 @@ export interface Coupon {
 
 export interface CouponIssuance {
   coupon: Coupon;
-  reservationEntry: LedgerEntry;
+  debitEntry: LedgerEntry;
+  creditEntry: LedgerEntry;
 }
 
 /**
  * Emite um cupom cruzado baseado na campanha elegível.
- * Reserva o valor máximo no cofre financiador.
+ * Cria PARTIDAS DOBRADAS: débito no cofre financiador + crédito em "Cupons a Pagar".
  */
 export function issueCoupon(
   campaign: Campaign,
@@ -33,7 +34,7 @@ export function issueCoupon(
 ): CouponIssuance {
   const couponId = `CPN_${Date.now()}`;
   const now = new Date();
-  const validUntil = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString(); // 7 dias
+  const validUntil = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   // Calcula o desconto máximo possível (para reserva)
   let maxDiscount: number;
@@ -62,9 +63,10 @@ export function issueCoupon(
     createdAt: now.toISOString(),
   };
 
-  // Lançamento de reserva no ledger (débito do cofre financiador)
-  const reservationEntry: LedgerEntry = {
-    id: `LE_RES_${Date.now()}`,
+  // PARTIDA DOBRADA:
+  // Débito: Cofre Financiador (reserva o valor)
+  const debitEntry: LedgerEntry = {
+    id: `LE_D_${Date.now()}`,
     transactionId: `TX_CPN_${couponId}`,
     walletId: campaign.fundingWalletId,
     side: "DEBIT",
@@ -74,7 +76,19 @@ export function issueCoupon(
     createdAt: now.toISOString(),
   };
 
-  return { coupon, reservationEntry };
+  // Crédito: Conta de "Cupons a Pagar" (obrigação da plataforma)
+  const creditEntry: LedgerEntry = {
+    id: `LE_C_${Date.now()}`,
+    transactionId: `TX_CPN_${couponId}`,
+    walletId: "W_COUPONS_PAYABLE",
+    side: "CREDIT",
+    amount: reservedAmount,
+    sourceType: "COUPON_RESERVED",
+    sourceReference: couponId,
+    createdAt: now.toISOString(),
+  };
+
+  return { coupon, debitEntry, creditEntry };
 }
 
 /**
