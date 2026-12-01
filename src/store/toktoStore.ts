@@ -4,16 +4,15 @@ import { buildSeed } from "@/data/seed";
 import { simulateSale } from "@/engine/simulator";
 import { issueCoupon, redeemCoupon, Coupon } from "@/engine/couponEngine";
 import { findCrossSellCampaign } from "@/engine/crossSell";
+import { brl } from "@/lib/money";
 
 const seed = buildSeed();
 
-// Mapeia ID do estabelecimento → ID do cofre
 function establishmentToWallet(estId: string): string {
   return "W_" + estId.replace("EST_", "");
 }
 
 interface ToktoState {
-  resetToSeed: () => void;
   wallets: Wallet[];
   ledger: LedgerEntry[];
   campaigns: Campaign[];
@@ -28,6 +27,8 @@ interface ToktoState {
   lastRedemption: any;
   processSale: (establishmentId: string, amount: number, mode: any, merchantWalletId: string) => void;
   redeemLastCoupon: () => void;
+  resetToSeed: () => void;
+  processDeposit: (type: "ADS_MEDIA" | "STORE_DEPOSIT", amount: number, walletId?: string) => void;
 }
 
 export const useToktoStore = create<ToktoState>((set, get) => ({
@@ -130,15 +131,12 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
 
     const redemption = redeemCoupon(state.lastCoupon);
     const now = new Date();
-
-    // BUG FIX: mapeia EST_FARMACIA_VIDA → W_FARMACIA_VIDA
     const targetWalletId = establishmentToWallet(redemption.coupon.targetEstablishment);
 
     const updatedCoupons = state.coupons.map((c) =>
       c.id === redemption.coupon.id ? redemption.coupon : c
     );
 
-    // Atualiza o cofre da loja alvo usando o ID correto
     const updatedWallets = state.wallets.map((w) =>
       w.id === targetWalletId
         ? { ...w, balance: w.balance + redemption.creditEntry.amount }
@@ -163,22 +161,85 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       lastCoupon: redemption.coupon,
     });
   },
+
   resetToSeed: () => {
-  set({
-    wallets: seed.wallets,
-    ledger: seed.ledger,
-    campaigns: seed.campaigns,
-    coupons: [],
-    auditLog: [
-      { id: "AUD_000", timestamp: "2026-11-25T00:00:00Z", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" },
-    ],
-    totalVolume: seed.totalVolume,
-    totalTakeRate: seed.totalTakeRate,
-    totalCollectiveFund: seed.totalCollectiveFund,
-    totalPlatformRevenue: seed.totalPlatformRevenue,
-    lastSale: null,
-    lastCoupon: null,
-    lastRedemption: null,
-  });
-},
+    set({
+      wallets: seed.wallets,
+      ledger: seed.ledger,
+      campaigns: seed.campaigns,
+      coupons: [],
+      auditLog: [
+        { id: "AUD_000", timestamp: "2026-11-25T00:00:00Z", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" },
+      ],
+      totalVolume: seed.totalVolume,
+      totalTakeRate: seed.totalTakeRate,
+      totalCollectiveFund: seed.totalCollectiveFund,
+      totalPlatformRevenue: seed.totalPlatformRevenue,
+      lastSale: null,
+      lastCoupon: null,
+      lastRedemption: null,
+    });
+  },
+
+  processDeposit: (type, amount, walletId) => {
+    const state = get();
+    const now = new Date();
+    const txId = `TX_DEP_${Date.now()}`;
+    const cents = Math.round(amount * 100);
+
+    let targetWalletId: string;
+    let sourceType: string;
+
+    if (type === "ADS_MEDIA") {
+      targetWalletId = "W_GENERAL_FUND";
+      sourceType = "RETAIL_MEDIA";
+    } else {
+      targetWalletId = walletId || "W_GENERAL_FUND";
+      sourceType = "MERCHANT_CONTRIBUTION";
+    }
+
+    const debitEntry: LedgerEntry = {
+      id: `LE_D_${Date.now()}`,
+      transactionId: txId,
+      walletId: "W_EXTERNAL_SOURCE",
+      side: "DEBIT",
+      amount: cents,
+      sourceType,
+      createdAt: now.toISOString(),
+    };
+
+    const creditEntry: LedgerEntry = {
+      id: `LE_C_${Date.now()}`,
+      transactionId: txId,
+      walletId: targetWalletId,
+      side: "CREDIT",
+      amount: cents,
+      sourceType,
+      createdAt: now.toISOString(),
+    };
+
+    const updatedWallets = state.wallets.map((w) =>
+      w.id === targetWalletId ? { ...w, balance: w.balance + cents } : w
+    );
+
+    const auditMessage =
+      type === "ADS_MEDIA"
+        ? `Receita de Ads Media: ${brl(amount)} → Fundo Coletivo`
+        : `Aporte direto: ${brl(amount)} → ${targetWalletId}`;
+
+    const newAudit: AuditEvent = {
+      id: `AUD_${Date.now()}`,
+      timestamp: now.toISOString(),
+      type: "DEPOSIT_SIMULATED",
+      message: auditMessage,
+      amount,
+      walletId: targetWalletId,
+    };
+
+    set({
+      wallets: updatedWallets,
+      ledger: [debitEntry, creditEntry, ...state.ledger],
+      auditLog: [newAudit, ...state.auditLog],
+    });
+  },
 }));
