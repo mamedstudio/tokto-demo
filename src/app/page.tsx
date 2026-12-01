@@ -44,13 +44,14 @@ export default function Home() {
               >
                 🧪 Simular Venda
               </Link>
-              <Link
+               <Link
                 href="/audit"
                 className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 border border-gray-200"
               >
                 🛡️ Auditoria
               </Link>
-              <span className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+              <ResetButton />
+                <span className="flex items-center gap-2 text-sm font-medium text-emerald-700">
                 <span className="relative flex h-3 w-3">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
