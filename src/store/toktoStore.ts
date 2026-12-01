@@ -7,6 +7,11 @@ import { findCrossSellCampaign } from "@/engine/crossSell";
 
 const seed = buildSeed();
 
+// Mapeia ID do estabelecimento → ID do cofre
+function establishmentToWallet(estId: string): string {
+  return "W_" + estId.replace("EST_", "");
+}
+
 interface ToktoState {
   wallets: Wallet[];
   ledger: LedgerEntry[];
@@ -125,14 +130,16 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
     const redemption = redeemCoupon(state.lastCoupon);
     const now = new Date();
 
-    // Atualiza cupom na lista
+    // BUG FIX: mapeia EST_FARMACIA_VIDA → W_FARMACIA_VIDA
+    const targetWalletId = establishmentToWallet(redemption.coupon.targetEstablishment);
+
     const updatedCoupons = state.coupons.map((c) =>
       c.id === redemption.coupon.id ? redemption.coupon : c
     );
 
-    // Atualiza cofre da loja alvo (Farmácia)
+    // Atualiza o cofre da loja alvo usando o ID correto
     const updatedWallets = state.wallets.map((w) =>
-      w.id === redemption.coupon.targetEstablishment
+      w.id === targetWalletId
         ? { ...w, balance: w.balance + redemption.creditEntry.amount }
         : w
     );
@@ -141,9 +148,9 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       id: `AUD_${Date.now()}`,
       timestamp: now.toISOString(),
       type: "COUPON_REDEEMED",
-      message: `Cupom resgatado em ${redemption.coupon.targetEstablishment} — dinheiro transferido do Fundo Coletivo`,
+      message: `Cupom resgatado em ${targetWalletId} — dinheiro transferido do Fundo Coletivo`,
       amount: redemption.creditEntry.amount,
-      walletId: redemption.coupon.targetEstablishment,
+      walletId: targetWalletId,
     };
 
     set({
@@ -151,7 +158,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       ledger: [redemption.debitEntry, redemption.creditEntry, ...state.ledger],
       coupons: updatedCoupons,
       auditLog: [newAudit, ...state.auditLog],
-      lastRedemption: redemption,
+      lastRedemption: { ...redemption, targetWalletId },
       lastCoupon: redemption.coupon,
     });
   },
