@@ -63,4 +63,32 @@ export function LedgerTable({ entries }: LedgerTableProps) {
                     <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
                       e.side === "CREDIT" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
                     }`}>
-                      {e.side === "
+                      {e.side === "CREDIT" ? "Entrada" : "Saída"}
+                    </span>
+                  </td>
+                  <td className={`px-6 py-3 text-right font-mono font-semibold ${
+                    e.side === "CREDIT" ? "text-emerald-600" : "text-red-600"
+                  }`}>
+                    {e.side === "CREDIT" ? "+" : "-"}{brl(e.amount)}
+                  </td>
+                  <td className="px-6 py-3 text-sm">
+                    {counterpartLabel ? (
+                      <span className={counterpartColor}>
+                        {e.side === "CREDIT" ? "←" : "→"} {counterpartLabel}
+                      </span>
+                    ) : (
+                      <span className="text-gray-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-6 py-3 text-xs text-gray-500 font-mono">
+                    {formatDateTime(e.createdAt)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
