@@ -2,6 +2,7 @@ import { Coupon } from "@/engine/couponEngine";
 import { brl } from "@/lib/money";
 import { establishments } from "@/data/seed";
 import { useToktoStore } from "@/store/toktoStore";
+import { getWalletLabel } from "@/lib/labels";
 import { Ticket, CheckCircle, ShoppingBag } from "lucide-react";
 
 interface CouponDisplayProps {
@@ -12,6 +13,7 @@ export function CouponDisplay({ coupon }: CouponDisplayProps) {
   const { redeemLastCoupon, lastRedemption } = useToktoStore();
   const targetName = establishments.find((e) => e.id === coupon.targetEstablishment)?.name || coupon.targetEstablishment;
   const originName = establishments.find((e) => e.id === coupon.originEstablishment)?.name || coupon.originEstablishment;
+  const fundingName = getWalletLabel(coupon.fundingWalletId);
 
   const discountText = coupon.discountType === "PERCENTUAL"
     ? `${coupon.discountValue * 100}% OFF`
@@ -25,7 +27,7 @@ export function CouponDisplay({ coupon }: CouponDisplayProps) {
         </div>
         <div className="flex-1">
           <p className="text-sm font-bold text-purple-900 flex items-center gap-2">
-            <CheckCircle className="h-4 w-4" /> Cupom Cruzado Emitido!
+            <CheckCircle className="h-4 w-4" /> Cupom cruzado emitido!
           </p>
           <p className="mt-1 text-xs text-purple-700">
             Você comprou em <strong>{originName}</strong> e ganhou desconto em <strong>{targetName}</strong>
@@ -37,7 +39,7 @@ export function CouponDisplay({ coupon }: CouponDisplayProps) {
               Pedido mínimo: {brl(coupon.minCart)} • Válido até {new Date(coupon.validUntil).toLocaleDateString("pt-BR")}
             </p>
             <p className="text-xs text-gray-500 mt-1">
-              Código: {coupon.id} • Financiado por: {coupon.fundingWalletId}
+              Código: {coupon.id} • Financiado por: {fundingName}
             </p>
           </div>
 
@@ -50,14 +52,14 @@ export function CouponDisplay({ coupon }: CouponDisplayProps) {
               onClick={redeemLastCoupon}
               className="mt-3 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors"
             >
-              <ShoppingBag className="h-4 w-4" /> Simular Resgate na {targetName}
+              <ShoppingBag className="h-4 w-4" /> Simular resgate na {targetName}
             </button>
           )}
 
           {lastRedemption && lastRedemption.coupon.id === coupon.id && (
             <div className="mt-3 rounded-lg bg-emerald-50 border border-emerald-200 p-3">
               <p className="text-sm font-semibold text-emerald-800 flex items-center gap-2">
-                <CheckCircle className="h-4 w-4" /> Cupom Resgatado!
+                <CheckCircle className="h-4 w-4" /> Cupom resgatado!
               </p>
               <p className="text-xs text-emerald-700 mt-1">
                 ✅ <strong>{brl(coupon.reservedAmount)}</strong> transferidos do Fundo Coletivo para <strong>{targetName}</strong>
