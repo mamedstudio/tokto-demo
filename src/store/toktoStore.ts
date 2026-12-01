@@ -13,6 +13,7 @@ function establishmentToWallet(estId: string): string {
 }
 
 interface ToktoState {
+  resetToSeed: () => void;
   wallets: Wallet[];
   ledger: LedgerEntry[];
   campaigns: Campaign[];
