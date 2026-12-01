@@ -61,12 +61,12 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       if (fundingWallet && fundingWallet.balance - fundingWallet.reserved > 0) {
         const issuance = issueCoupon(campaign, establishmentId, amount);
         coupon = issuance.coupon;
-        couponLedger = [issuance.reservationEntry];
+        couponLedger = [issuance.debitEntry, issuance.creditEntry];
 
         // Atualiza saldo do cofre financiador (reserva)
         const updatedWallets = wallets.map((w) =>
           w.id === campaign.fundingWalletId
-            ? { ...w, reserved: w.reserved + issuance.reservationEntry.amount }
+            ? { ...w, reserved: w.reserved + issuance.debitEntry.amount }
             : w
         );
 
@@ -75,7 +75,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
           timestamp: new Date().toISOString(),
           type: "COUPON_ISSUED",
           message: `Cupom cruzado emitido: ${establishmentId} → ${campaign.targetId} (${issuance.coupon.discountType === "PERCENTUAL" ? `${issuance.coupon.discountValue * 100}%` : `${issuance.coupon.discountValue}`})`,
-          amount: issuance.reservationEntry.amount,
+          amount: issuance.debitEntry.amount,
           walletId: campaign.fundingWalletId,
         };
 
