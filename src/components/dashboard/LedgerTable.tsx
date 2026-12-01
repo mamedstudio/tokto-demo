@@ -1,0 +1,72 @@
+import { LedgerEntry } from "@/lib/types";
+import { brl } from "@/lib/money";
+
+interface LedgerTableProps {
+  entries: LedgerEntry[];
+}
+
+export function LedgerTable({ entries }: LedgerTableProps) {
+  const recent = entries.slice(0, 10);
+
+  return (
+    <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
+      <div className="border-b border-gray-100 p-6">
+        <h2 className="text-lg font-semibold text-gray-900">
+          📒 Ledger — Últimos lançamentos
+        </h2>
+        <p className="mt-1 text-sm text-gray-500">
+          Partidas dobradas em tempo real (fonte da verdade contábil)
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+            <tr>
+              <th className="px-6 py-3 text-left">ID</th>
+              <th className="px-6 py-3 text-left">Tipo</th>
+              <th className="px-6 py-3 text-left">Cofre</th>
+              <th className="px-6 py-3 text-left">Lado</th>
+              <th className="px-6 py-3 text-right">Valor</th>
+              <th className="px-6 py-3 text-left">Horário</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {recent.map((e) => (
+              <tr key={e.id} className="hover:bg-gray-50">
+                <td className="px-6 py-3 font-mono text-xs text-gray-500">
+                  {e.id}
+                </td>
+                <td className="px-6 py-3 text-gray-700">{e.sourceType}</td>
+                <td className="px-6 py-3 font-medium text-gray-900">
+                  {e.walletId}
+                </td>
+                <td className="px-6 py-3">
+                  <span
+                    className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${
+                      e.side === "CREDIT"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-red-100 text-red-700"
+                    }`}
+                  >
+                    {e.side === "CREDIT" ? "CRÉDITO" : "DÉBITO"}
+                  </span>
+                </td>
+                <td
+                  className={`px-6 py-3 text-right font-mono font-semibold ${
+                    e.side === "CREDIT" ? "text-emerald-600" : "text-red-600"
+                  }`}
+                >
+                  {e.side === "CREDIT" ? "+" : "-"}
+                  {brl(e.amount)}
+                </td>
+                <td className="px-6 py-3 text-xs text-gray-500">
+                  {new Date(e.createdAt).toLocaleTimeString("pt-BR")}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
