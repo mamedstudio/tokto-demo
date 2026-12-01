@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { Wallet, LedgerEntry, Campaign, AuditEvent } from "@/lib/types";
-import { initialWallets, initialCampaigns, initialLedger } from "@/data/seed";
+import { buildSeed } from "@/data/seed";
+
+const seed = buildSeed();
 
 interface ToktoState {
   wallets: Wallet[];
@@ -11,56 +13,26 @@ interface ToktoState {
   totalTakeRate: number;
   totalCollectiveFund: number;
   totalPlatformRevenue: number;
-  addLedgerEntry: (entry: LedgerEntry) => void;
+  addLedgerEntry: (e: LedgerEntry) => void;
   creditWallet: (walletId: string, amount: number, txId: string, sourceType: any) => void;
-  recordAudit: (event: AuditEvent) => void;
-  resetToSeed: () => void;
+  recordAudit: (e: AuditEvent) => void;
 }
 
-export const useToktoStore = create<ToktoState>((set, get) => ({
-  wallets: initialWallets,
-  ledger: initialLedger,
-  campaigns: initialCampaigns,
-  auditLog: [
-    {
-      id: "AUD_000",
-      timestamp: new Date().toISOString(),
-      type: "SYSTEM_INIT",
-      message: "Sistema inicializado com seed contábil",
-    },
-  ],
-  totalVolume: 45000.0,
-  totalTakeRate: 6750.0,
-  totalCollectiveFund: 900.0,
-  totalPlatformRevenue: 5850.0,
+export const useToktoStore = create<ToktoState>((set) => ({
+  wallets: seed.wallets,
+  ledger: seed.ledger,
+  campaigns: seed.campaigns,
+  auditLog: [{ id: "AUD_000", timestamp: "2026-11-25T00:00:00Z", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" }],
+  totalVolume: seed.totalVolume,
+  totalTakeRate: seed.totalTakeRate,
+  totalCollectiveFund: seed.totalCollectiveFund,
+  totalPlatformRevenue: seed.totalPlatformRevenue,
 
-  addLedgerEntry: (entry) =>
-    set((state) => ({ ledger: [entry, ...state.ledger] })),
-
+  addLedgerEntry: (entry) => set((s) => ({ ledger: [entry, ...s.ledger] })),
   creditWallet: (walletId, amount, txId, sourceType) =>
-    set((state) => {
-      const wallets = state.wallets.map((w) =>
-        w.id === walletId ? { ...w, balance: w.balance + amount } : w
-      );
-      const entry: LedgerEntry = {
-        id: `LE_${Date.now()}`,
-        transactionId: txId,
-        walletId,
-        side: "CREDIT",
-        amount,
-        sourceType,
-        createdAt: new Date().toISOString(),
-      };
-      return { wallets, ledger: [entry, ...state.ledger] };
-    }),
-
-  recordAudit: (event) =>
-    set((state) => ({ auditLog: [event, ...state.auditLog] })),
-
-  resetToSeed: () =>
-    set({
-      wallets: initialWallets,
-      ledger: initialLedger,
-      campaigns: initialCampaigns,
-    }),
+    set((s) => ({
+      wallets: s.wallets.map((w) => (w.id === walletId ? { ...w, balance: w.balance + amount } : w)),
+      ledger: [{ id: `LE_${Date.now()}`, transactionId: txId, walletId, side: "CREDIT", amount, sourceType, createdAt: new Date().toISOString() }, ...s.ledger],
+    })),
+  recordAudit: (event) => set((s) => ({ auditLog: [event, ...s.auditLog] })),
 }));
