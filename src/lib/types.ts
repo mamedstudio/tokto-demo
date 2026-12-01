@@ -22,7 +22,11 @@ export type TransactionType =
   | "MERCHANT_CONTRIBUTION"
   | "STRATEGIC_SUBSIDY"
   | "RETAIL_MEDIA"
-  | "REFUND";
+  | "REFUND"
+  | "COUPON_RESERVED"
+  | "COUPON_REDEEMED"
+  | "COUPON_EXPIRED"
+  | "CROSS_SELL_ISSUED";
 
 export type LedgerSide = "DEBIT" | "CREDIT";
 
