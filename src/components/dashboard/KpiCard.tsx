@@ -7,6 +7,7 @@ interface KpiCardProps {
   icon: LucideIcon;
   color: "blue" | "green" | "purple" | "orange";
   subtitle?: string;
+  tooltip?: string;
 }
 
 const colors = {
@@ -16,9 +17,9 @@ const colors = {
   orange: "from-orange-500 to-orange-600",
 };
 
-export function KpiCard({ label, value, icon: Icon, color, subtitle }: KpiCardProps) {
+export function KpiCard({ label, value, icon: Icon, color, subtitle, tooltip }: KpiCardProps) {
   return (
-    <div className="rounded-xl bg-white p-6 shadow-sm border border-gray-100">
+    <div className="rounded-xl bg-white p-6 shadow-sm border border-gray-100" title={tooltip}>
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm text-gray-500">{label}</p>
