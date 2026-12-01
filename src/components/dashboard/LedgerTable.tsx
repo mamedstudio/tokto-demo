@@ -1,5 +1,6 @@
 import { LedgerEntry } from "@/lib/types";
 import { brl } from "@/lib/money";
+import { getTransactionLabel, getWalletLabel } from "@/lib/labels";
 
 interface LedgerTableProps {
   entries: LedgerEntry[];
@@ -8,7 +9,6 @@ interface LedgerTableProps {
 export function LedgerTable({ entries }: LedgerTableProps) {
   const recent = entries.slice(0, 15);
 
-  // Agrupa por transactionId para mostrar partidas dobradas juntas
   const grouped = recent.reduce<Record<string, LedgerEntry[]>>((acc, e) => {
     if (!acc[e.transactionId]) acc[e.transactionId] = [];
     acc[e.transactionId].push(e);
@@ -19,22 +19,22 @@ export function LedgerTable({ entries }: LedgerTableProps) {
     <div className="rounded-xl bg-white shadow-sm border border-gray-100 overflow-hidden">
       <div className="border-b border-gray-100 p-6">
         <h2 className="text-lg font-semibold text-gray-900">
-          📒 Ledger — Últimos lançamentos
+          📒 Extrato de lançamentos
         </h2>
         <p className="mt-1 text-sm text-gray-500">
-          Partidas dobradas em tempo real (fonte da verdade contábil)
+          Cada entrada tem uma contrapartida — débitos e créditos sempre se equilibram
         </p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-xs uppercase text-gray-500">
             <tr>
-              <th className="px-6 py-3 text-left">ID</th>
+              <th className="px-6 py-3 text-left">Operação</th>
               <th className="px-6 py-3 text-left">Tipo</th>
-              <th className="px-6 py-3 text-left">Cofre</th>
-              <th className="px-6 py-3 text-left">Lado</th>
+              <th className="px-6 py-3 text-left">Conta</th>
+              <th className="px-6 py-3 text-left">Movimento</th>
               <th className="px-6 py-3 text-right">Valor</th>
-              <th className="px-6 py-3 text-left">Contra-partida</th>
+              <th className="px-6 py-3 text-left">Contrapartida</th>
               <th className="px-6 py-3 text-left">Horário</th>
             </tr>
           </thead>
@@ -42,7 +42,7 @@ export function LedgerTable({ entries }: LedgerTableProps) {
             {Object.entries(grouped).map(([txId, group]) => {
               const debit = group.find((e) => e.side === "DEBIT");
               const credit = group.find((e) => e.side === "CREDIT");
-              const bgColor = group.some((e) => e.sourceType === "COUPON_RESERVED")
+              const bgColor = group.some((e) => e.sourceType === "COUPON_RESERVED" || e.sourceType === "COUPON_REDEEMED")
                 ? "bg-purple-50"
                 : group.some((e) => e.sourceType === "SALE_CONFIRMED")
                 ? "bg-emerald-50/30"
@@ -56,13 +56,15 @@ export function LedgerTable({ entries }: LedgerTableProps) {
                       {e.id}
                       {idx === 0 && (
                         <span className="ml-2 text-[10px] text-gray-400">
-                          ({txId})
+                          ({txId.slice(-8)})
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-3 text-gray-700">{e.sourceType}</td>
+                    <td className="px-6 py-3 text-gray-700">
+                      {getTransactionLabel(e.sourceType)}
+                    </td>
                     <td className="px-6 py-3 font-medium text-gray-900">
-                      {e.walletId}
+                      {getWalletLabel(e.walletId)}
                     </td>
                     <td className="px-6 py-3">
                       <span
@@ -72,7 +74,7 @@ export function LedgerTable({ entries }: LedgerTableProps) {
                             : "bg-red-100 text-red-700"
                         }`}
                       >
-                        {e.side === "CREDIT" ? "CRÉDITO" : "DÉBITO"}
+                        {e.side === "CREDIT" ? "Entrada" : "Saída"}
                       </span>
                     </td>
                     <td
@@ -86,8 +88,8 @@ export function LedgerTable({ entries }: LedgerTableProps) {
                     <td className="px-6 py-3 text-xs text-gray-600">
                       {counterpart ? (
                         <span>
-                          {counterpart.side === "CREDIT" ? "→" : "←"}{" "}
-                          <strong>{counterpart.walletId}</strong>
+                          {e.side === "DEBIT" ? "→" : "←"}{" "}
+                          <strong>{getWalletLabel(counterpart.walletId)}</strong>
                         </span>
                       ) : (
                         <span className="text-gray-400">—</span>
