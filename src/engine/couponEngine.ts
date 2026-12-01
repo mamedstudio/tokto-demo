@@ -1,5 +1,6 @@
 import { Campaign, LedgerEntry } from "@/lib/types";
 import { cents } from "@/lib/money";
+import { nowISO } from "@/lib/time";
 
 export interface Coupon {
   id: string;
@@ -29,18 +30,14 @@ export interface CouponRedemption {
   creditEntry: LedgerEntry;
 }
 
-/**
- * Emite um cupom cruzado baseado na campanha elegível.
- * Cria PARTIDAS DOBRADAS: débito no cofre financiador + crédito em "Cupons a Pagar".
- */
 export function issueCoupon(
   campaign: Campaign,
   originEstablishmentId: string,
   saleAmount: number
 ): CouponIssuance {
   const couponId = `CPN_${Date.now()}`;
-  const now = new Date();
-  const validUntil = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const ts = nowISO();
+  const validUntil = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
   let maxDiscount: number;
   if (campaign.couponType === "PERCENTUAL") {
@@ -65,75 +62,69 @@ export function issueCoupon(
     fundingWalletId: campaign.fundingWalletId,
     reservedAmount,
     status: "ACTIVE",
-    createdAt: now.toISOString(),
+    createdAt: ts,
   };
 
+  const base = Date.now();
+  const txId = `TX_CPN_${couponId}`;
+
   const debitEntry: LedgerEntry = {
-    id: `LE_D_${Date.now()}`,
-    transactionId: `TX_CPN_${couponId}`,
+    id: `LE_D_${base}`,
+    transactionId: txId,
     walletId: campaign.fundingWalletId,
     side: "DEBIT",
     amount: reservedAmount,
     sourceType: "COUPON_RESERVED",
     sourceReference: couponId,
-    createdAt: now.toISOString(),
+    createdAt: ts,
   };
 
   const creditEntry: LedgerEntry = {
-    id: `LE_C_${Date.now()}`,
-    transactionId: `TX_CPN_${couponId}`,
+    id: `LE_C_${base}`,
+    transactionId: txId,
     walletId: "W_COUPONS_PAYABLE",
     side: "CREDIT",
     amount: reservedAmount,
     sourceType: "COUPON_RESERVED",
     sourceReference: couponId,
-    createdAt: now.toISOString(),
+    createdAt: ts,
   };
 
   return { coupon, debitEntry, creditEntry };
 }
 
-/**
- * Resgata um cupom na loja alvo.
- * Cria PARTIDAS DOBRADAS: débito em "Cupons a Pagar" + crédito na loja alvo.
- * É AQUI que o dinheiro efetivamente vai da Padaria (via Fundo) para a Farmácia!
- */
 export function redeemCoupon(coupon: Coupon): CouponRedemption {
-  const now = new Date();
+  const ts = nowISO();
   const txId = `TX_REDEEM_${coupon.id}`;
+  const base = Date.now();
 
   const redeemedCoupon = { ...coupon, status: "REDEEMED" as const };
 
-  // Débito: Quita a obrigação (Cupons a Pagar)
   const debitEntry: LedgerEntry = {
-    id: `LE_D_${Date.now()}`,
+    id: `LE_D_${base}`,
     transactionId: txId,
     walletId: "W_COUPONS_PAYABLE",
     side: "DEBIT",
     amount: coupon.reservedAmount,
     sourceType: "COUPON_REDEEMED",
     sourceReference: coupon.id,
-    createdAt: now.toISOString(),
+    createdAt: ts,
   };
 
-  // Crédito: Paga a loja alvo (Farmácia)
   const creditEntry: LedgerEntry = {
-    id: `LE_C_${Date.now()}`,
+    id: `LE_C_${base}`,
     transactionId: txId,
     walletId: coupon.targetEstablishment,
     side: "CREDIT",
     amount: coupon.reservedAmount,
     sourceType: "COUPON_REDEEMED",
     sourceReference: coupon.id,
-    createdAt: now.toISOString(),
+    createdAt: ts,
   };
 
   return { coupon: redeemedCoupon, debitEntry, creditEntry };
 }
 
-export function canIssueCoupon(
-  campaign: Campaign,
-  availableBalance: number
-): boolean {
+export function canIssueCoupon(campaign: Campaign, availableBalance: number): boolean {
   return availableBalance > 0;
 }
