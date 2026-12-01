@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useToktoStore } from "@/store/toktoStore";
 import { KpiCard } from "@/components/dashboard/KpiCard";
 import { WalletTable } from "@/components/dashboard/WalletTable";
@@ -28,18 +29,27 @@ export default function Home() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-gray-900">
-                TOKTO <span className="text-purple-600">Financial Intelligence Engine</span>
+                TOKTO{" "}
+                <span className="text-purple-600">
+                  Financial Intelligence Engine
+                </span>
               </h1>
               <p className="text-sm text-gray-500">
                 Demo funcional — Manual de Engenharia v1.0
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
-              </span>
-              <span className="text-sm font-medium text-emerald-700">
+            <div className="flex items-center gap-4">
+              <Link
+                href="/simulator"
+                className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700"
+              >
+                🧪 Simular Venda
+              </Link>
+              <span className="flex items-center gap-2 text-sm font-medium text-emerald-700">
+                <span className="relative flex h-3 w-3">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span>
+                </span>
                 Sistema operacional
               </span>
             </div>
@@ -122,7 +132,8 @@ export default function Home() {
         {/* Footer */}
         <footer className="border-t border-gray-200 pt-6 text-center text-sm text-gray-500">
           <p>
-            TOKTO Demo • Cada real possui origem, finalidade e histórico auditável
+            TOKTO Demo • Cada real possui origem, finalidade e histórico
+            auditável
           </p>
           <p className="mt-1 text-xs">
             Pipeline: GitHub → Vercel (deploy automático a cada commit)
