@@ -4,7 +4,6 @@ import { buildSeed } from "@/data/seed";
 import { simulateSale } from "@/engine/simulator";
 import { issueCoupon, Coupon } from "@/engine/couponEngine";
 import { findCrossSellCampaign } from "@/engine/crossSell";
-import { establishments } from "@/data/seed";
 
 const seed = buildSeed();
 
