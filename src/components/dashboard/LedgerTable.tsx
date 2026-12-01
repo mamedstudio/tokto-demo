@@ -1,14 +1,12 @@
 import { LedgerEntry } from "@/lib/types";
 import { brl } from "@/lib/money";
-import { getTransactionLabel, getWalletLabel, getWalletColor } from "@/lib/labels";
+import { getTransactionLabel, getWalletLabel } from "@/lib/labels";
 
 interface LedgerTableProps {
   entries: LedgerEntry[];
 }
 
-// Calcula saldo anterior e posterior de cada entrada
 function computeBalances(entries: LedgerEntry[]) {
-  // Ordena do mais antigo para o mais novo
   const sorted = [...entries].sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
   );
@@ -26,9 +24,35 @@ function computeBalances(entries: LedgerEntry[]) {
   return result;
 }
 
+// Cores apenas para cofres INSTITUCIONAIS (não lojas)
+const institutionalColors: Record<string, { bg: string; border: string; text: string; dot: string }> = {
+  W_GENERAL_FUND:        { bg: "bg-emerald-50",  border: "border-emerald-200",  text: "text-emerald-700",  dot: "bg-emerald-500" },
+  W_TOKTO_REVENUE:       { bg: "bg-purple-50",   border: "border-purple-200",   text: "text-purple-700",   dot: "bg-purple-500" },
+  W_COUPONS_PAYABLE:     { bg: "bg-gray-200",    border: "border-gray-400",     text: "text-gray-800",     dot: "bg-gray-600" },
+  RECEIVABLES:           { bg: "bg-slate-100",   border: "border-slate-300",    text: "text-slate-700",    dot: "bg-slate-500" },
+  W_EXTERNAL_SOURCE:     { bg: "bg-neutral-100", border: "border-neutral-300",  text: "text-neutral-700",  dot: "bg-neutral-500" },
+};
+
+function getInstitutionalColor(walletId: string) {
+  return institutionalColors[walletId] || null;
+}
+
+// Cores para tipos de operação (blocos)
+const operationColors = {
+  SALE: { bg: "bg-emerald-50", border: "border-emerald-200", text: "text-emerald-700", label: "Venda" },
+  COUPON: { bg: "bg-purple-50", border: "border-purple-200", text: "text-purple-700", label: "Cupom" },
+  OTHER: { bg: "bg-gray-50", border: "border-gray-200", text: "text-gray-700", label: "Outros" },
+};
+
+function getOperationColor(sourceType: string) {
+  if (sourceType === "SALE_CONFIRMED") return operationColors.SALE;
+  if (sourceType.startsWith("COUPON")) return operationColors.COUPON;
+  return operationColors.OTHER;
+}
+
 export function LedgerTable({ entries }: LedgerTableProps) {
   const recent = entries.slice(0, 15);
-  const balances = computeBalances(entries); // calcula com base no histórico completo
+  const balances = computeBalances(entries);
 
   const grouped = recent.reduce<Record<string, LedgerEntry[]>>((acc, e) => {
     if (!acc[e.transactionId]) acc[e.transactionId] = [];
@@ -43,157 +67,131 @@ export function LedgerTable({ entries }: LedgerTableProps) {
           📒 Extrato de movimentações
         </h2>
         <p className="mt-1 text-sm text-gray-500">
-          Cada operação mostra de onde saiu, para onde foi, e o saldo antes e depois
+          Transações relacionadas ficam agrupadas — cada bloco conta uma história completa
         </p>
 
-        {/* Legenda de cores */}
-        <div className="mt-4 flex flex-wrap gap-2">
-          {Object.entries(getWalletColor("W_GENERAL_FUND") ? {} : {}).length === 0 && (
-            <>
-              <LegendDot color="bg-emerald-500" label="Fundo Coletivo" />
-              <LegendDot color="bg-purple-500" label="Receita Tokto" />
-              <LegendDot color="bg-amber-500" label="Padaria Sol" />
-              <LegendDot color="bg-blue-500" label="Posto Gasol" />
-              <LegendDot color="bg-pink-500" label="Lanchonete" />
-              <LegendDot color="bg-cyan-500" label="Farmácia Vida" />
-              <LegendDot color="bg-orange-500" label="Patrocínio Bebidas" />
-              <LegendDot color="bg-red-500" label="Subsídio Combustível" />
-              <LegendDot color="bg-gray-500" label="Cupons a pagar" />
-            </>
-          )}
+        {/* Legenda */}
+        <div className="mt-4 flex flex-wrap gap-3">
+          <div className="inline-flex items-center gap-2 text-xs text-gray-600">
+            <span className="h-3 w-3 rounded bg-emerald-200 border border-emerald-300"></span>
+            Venda
+          </div>
+          <div className="inline-flex items-center gap-2 text-xs text-gray-600">
+            <span className="h-3 w-3 rounded bg-purple-200 border border-purple-300"></span>
+            Cupom cruzado
+          </div>
+          <div className="inline-flex items-center gap-2 text-xs text-gray-600">
+            <span className="h-3 w-3 rounded bg-gray-200 border border-gray-300"></span>
+            Outros
+          </div>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-            <tr>
-              <th className="px-4 py-3 text-left">Operação</th>
-              <th className="px-4 py-3 text-left">Narrativa</th>
-              <th className="px-4 py-3 text-right">Saldo anterior</th>
-              <th className="px-4 py-3 text-right">Valor</th>
-              <th className="px-4 py-3 text-right">Saldo posterior</th>
-              <th className="px-4 py-3 text-left">Horário</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {Object.entries(grouped).map(([txId, group]) => {
-              const debit = group.find((e) => e.side === "DEBIT");
-              const credit = group.find((e) => e.side === "CREDIT");
-              const isCoupon = group.some((e) => e.sourceType.startsWith("COUPON"));
-              const isSale = group.some((e) => e.sourceType === "SALE_CONFIRMED");
-              const rowBg = isCoupon
-                ? "bg-purple-50/50"
-                : isSale
-                ? "bg-emerald-50/30"
-                : "bg-gray-50/30";
+      <div className="divide-y divide-gray-100">
+        {Object.entries(grouped).map(([txId, group]) => {
+          const color = getOperationColor(group[0].sourceType);
+          const debit = group.find((e) => e.side === "DEBIT");
+          const credit = group.find((e) => e.side === "CREDIT");
 
-              return group.map((e, idx) => {
-                const color = getWalletColor(e.walletId);
-                const bal = balances.get(e.id) || { before: 0, after: 0 };
-                const counterpart = e.side === "DEBIT" ? credit : debit;
-                const counterpartLabel = counterpart
-                  ? getWalletLabel(counterpart.walletId)
-                  : null;
+          return (
+            <div key={txId} className={`${color.bg} p-4`}>
+              {/* Cabeçalho do grupo */}
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className={`rounded px-2 py-1 text-xs font-semibold ${color.border} ${color.bg} ${color.text} border`}>
+                    {getTransactionLabel(group[0].sourceType)}
+                  </span>
+                  <span className="text-xs text-gray-500 font-mono">
+                    {txId.slice(-8)}
+                  </span>
+                </div>
+                <span className="text-xs text-gray-500">
+                  {group[0].createdAt.slice(11, 19)}
+                </span>
+              </div>
 
-                // Narrativa: "Saiu de X → Entrou em Y"
-                const narrative =
-                  e.side === "DEBIT" && counterpart
-                    ? `Saiu de ${getWalletLabel(e.walletId)} → Entrou em ${counterpartLabel}`
-                    : e.side === "CREDIT" && counterpart
-                    ? `Veio de ${counterpartLabel} → Entrou em ${getWalletLabel(e.walletId)}`
-                    : `${getTransactionLabel(e.sourceType)} em ${getWalletLabel(e.walletId)}`;
+              {/* Linhas da transação */}
+              <div className="space-y-2">
+                {group.map((e) => {
+                  const bal = balances.get(e.id) || { before: 0, after: 0 };
+                  const counterpart = e.side === "DEBIT" ? credit : debit;
+                  const counterpartLabel = counterpart
+                    ? getWalletLabel(counterpart.walletId)
+                    : null;
 
-                return (
-                  <tr key={e.id} className={`${rowBg} hover:bg-opacity-80 transition-colors`}>
-                    {/* Operação + tipo */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className={`h-2 w-2 rounded-full ${color.dot}`}></span>
-                        <div>
-                          <p className="font-medium text-gray-900 text-xs">
-                            {getTransactionLabel(e.sourceType)}
-                          </p>
-                          <p className="text-[10px] text-gray-400 font-mono">
-                            {e.id.slice(-8)}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
+                  // Narrativa: "Origem → Destino"
+                  const narrative =
+                    e.side === "DEBIT" && counterpart
+                      ? `${getWalletLabel(e.walletId)} → ${counterpartLabel}`
+                      : e.side === "CREDIT" && counterpart
+                      ? `${counterpartLabel} → ${getWalletLabel(e.walletId)}`
+                      : getWalletLabel(e.walletId);
 
-                    {/* Narrativa com etiqueta colorida */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium border ${color.border} ${color.bg} ${color.text}`}
-                        >
-                          <span className={`h-1.5 w-1.5 rounded-full ${color.dot}`}></span>
-                          {getWalletLabel(e.walletId)}
-                        </span>
-                        <span className="text-gray-400 text-xs">
-                          {e.side === "DEBIT" ? "→" : "←"}
-                        </span>
-                        {counterpartLabel && (
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium border ${
-                              getWalletColor(counterpart.walletId).border
-                            } ${getWalletColor(counterpart.walletId).bg} ${
-                              getWalletColor(counterpart.walletId).text
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                getWalletColor(counterpart.walletId).dot
-                              }`}
-                            ></span>
-                            {counterpartLabel}
+                  // Cor do cofre (apenas se for institucional)
+                  const walletColor = getInstitutionalColor(e.walletId);
+                  const counterpartColor = counterpart ? getInstitutionalColor(counterpart.walletId) : null;
+
+                  return (
+                    <div
+                      key={e.id}
+                      className="flex items-center justify-between rounded-lg bg-white/60 px-3 py-2 border border-white"
+                    >
+                      {/* Narrativa com tags coloridas (só institucionais) */}
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 text-sm flex-wrap">
+                          {walletColor ? (
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium border ${walletColor.border} ${walletColor.bg} ${walletColor.text}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${walletColor.dot}`}></span>
+                              {getWalletLabel(e.walletId)}
+                            </span>
+                          ) : (
+                            <span className="font-medium text-gray-900">
+                              {getWalletLabel(e.walletId)}
+                            </span>
+                          )}
+
+                          <span className="text-gray-400 text-xs">
+                            {e.side === "DEBIT" ? "→" : "←"}
                           </span>
-                        )}
+
+                          {counterpartLabel && (
+                            counterpartColor ? (
+                              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium border ${counterpartColor.border} ${counterpartColor.bg} ${counterpartColor.text}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full ${counterpartColor.dot}`}></span>
+                                {counterpartLabel}
+                              </span>
+                            ) : (
+                              <span className="font-medium text-gray-900">
+                                {counterpartLabel}
+                              </span>
+                            )
+                          )}
+
+                          <span className={`text-xs ${e.side === "CREDIT" ? "text-emerald-600" : "text-red-600"}`}>
+                            {e.side === "CREDIT" ? "↑" : "↓"}
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Saldo: {brl(bal.before)} → {brl(bal.after)}
+                        </p>
                       </div>
-                    </td>
 
-                    {/* Saldo anterior */}
-                    <td className="px-4 py-3 text-right font-mono text-xs text-gray-500">
-                      {brl(bal.before)}
-                    </td>
-
-                    {/* Valor */}
-                    <td className="px-4 py-3 text-right">
-                      <span
-                        className={`font-mono font-semibold text-sm ${
+                      {/* Valor */}
+                      <div className="text-right">
+                        <p className={`font-mono font-semibold text-sm ${
                           e.side === "CREDIT" ? "text-emerald-600" : "text-red-600"
-                        }`}
-                      >
-                        {e.side === "CREDIT" ? "+" : "-"}
-                        {brl(e.amount)}
-                      </span>
-                    </td>
-
-                    {/* Saldo posterior */}
-                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold text-gray-900">
-                      {brl(bal.after)}
-                    </td>
-
-                    {/* Horário */}
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {e.createdAt.slice(11, 19)}
-                    </td>
-                  </tr>
-                );
-              });
-            })}
-          </tbody>
-        </table>
+                        }`}>
+                          {e.side === "CREDIT" ? "+" : "-"}{brl(e.amount)}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </div>
-    </div>
-  );
-}
-
-function LegendDot({ color, label }: { color: string; label: string }) {
-  return (
-    <div className="inline-flex items-center gap-1.5 text-xs text-gray-600">
-      <span className={`h-2 w-2 rounded-full ${color}`}></span>
-      {label}
     </div>
   );
 }
