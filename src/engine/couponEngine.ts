@@ -23,6 +23,12 @@ export interface CouponIssuance {
   creditEntry: LedgerEntry;
 }
 
+export interface CouponRedemption {
+  coupon: Coupon;
+  debitEntry: LedgerEntry;
+  creditEntry: LedgerEntry;
+}
+
 /**
  * Emite um cupom cruzado baseado na campanha elegível.
  * Cria PARTIDAS DOBRADAS: débito no cofre financiador + crédito em "Cupons a Pagar".
@@ -36,7 +42,6 @@ export function issueCoupon(
   const now = new Date();
   const validUntil = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Calcula o desconto máximo possível (para reserva)
   let maxDiscount: number;
   if (campaign.couponType === "PERCENTUAL") {
     const discount = saleAmount * campaign.discount;
@@ -63,8 +68,6 @@ export function issueCoupon(
     createdAt: now.toISOString(),
   };
 
-  // PARTIDA DOBRADA:
-  // Débito: Cofre Financiador (reserva o valor)
   const debitEntry: LedgerEntry = {
     id: `LE_D_${Date.now()}`,
     transactionId: `TX_CPN_${couponId}`,
@@ -76,7 +79,6 @@ export function issueCoupon(
     createdAt: now.toISOString(),
   };
 
-  // Crédito: Conta de "Cupons a Pagar" (obrigação da plataforma)
   const creditEntry: LedgerEntry = {
     id: `LE_C_${Date.now()}`,
     transactionId: `TX_CPN_${couponId}`,
@@ -92,8 +94,43 @@ export function issueCoupon(
 }
 
 /**
- * Valida se um cupom pode ser emitido (saldo disponível no cofre financiador).
+ * Resgata um cupom na loja alvo.
+ * Cria PARTIDAS DOBRADAS: débito em "Cupons a Pagar" + crédito na loja alvo.
+ * É AQUI que o dinheiro efetivamente vai da Padaria (via Fundo) para a Farmácia!
  */
+export function redeemCoupon(coupon: Coupon): CouponRedemption {
+  const now = new Date();
+  const txId = `TX_REDEEM_${coupon.id}`;
+
+  const redeemedCoupon = { ...coupon, status: "REDEEMED" as const };
+
+  // Débito: Quita a obrigação (Cupons a Pagar)
+  const debitEntry: LedgerEntry = {
+    id: `LE_D_${Date.now()}`,
+    transactionId: txId,
+    walletId: "W_COUPONS_PAYABLE",
+    side: "DEBIT",
+    amount: coupon.reservedAmount,
+    sourceType: "COUPON_REDEEMED",
+    sourceReference: coupon.id,
+    createdAt: now.toISOString(),
+  };
+
+  // Crédito: Paga a loja alvo (Farmácia)
+  const creditEntry: LedgerEntry = {
+    id: `LE_C_${Date.now()}`,
+    transactionId: txId,
+    walletId: coupon.targetEstablishment,
+    side: "CREDIT",
+    amount: coupon.reservedAmount,
+    sourceType: "COUPON_REDEEMED",
+    sourceReference: coupon.id,
+    createdAt: now.toISOString(),
+  };
+
+  return { coupon: redeemedCoupon, debitEntry, creditEntry };
+}
+
 export function canIssueCoupon(
   campaign: Campaign,
   availableBalance: number
