@@ -1,19 +1,3 @@
-// ============================================================
-// TOKTO — Tipos base do motor financeiro-promocional
-// ============================================================
-
-export type FeePayer = "CUSTOMER" | "MERCHANT";
-export type ProductMode = "LOSS_LEADER" | "LOW_MARGIN";
-
-export type WalletType =
-  | "GENERAL_FUND"
-  | "PLATFORM_REVENUE"
-  | "MERCHANT_WALLET"
-  | "INSTITUTIONAL_SPONSORSHIP_WALLET"
-  | "PRODUCT_SPONSORSHIP_WALLET"
-  | "STRATEGIC_SUBSIDY_WALLET"
-  | "RETAIL_MEDIA_WALLET";
-
 export type TransactionType =
   | "SALE_CONFIRMED"
   | "SALE_CANCELLED"
@@ -26,50 +10,29 @@ export type TransactionType =
   | "COUPON_RESERVED"
   | "COUPON_REDEEMED"
   | "COUPON_EXPIRED"
-  | "CROSS_SELL_ISSUED";
+  | "CROSS_SELL_ISSUED"
+  | "DEPOSIT_SIMULATED";
 
-export type LedgerSide = "DEBIT" | "CREDIT";
+export type ProductMode = "LOW_MARGIN" | "LOSS_LEADER";
 
-export type CouponStatus =
-  | "DRAFT"
-  | "APPROVED"
-  | "FUNDED"
-  | "ACTIVE"
-  | "PAUSED"
-  | "EXPIRED"
-  | "EXHAUSTED"
-  | "CANCELLED";
-
-export interface Establishment {
-  id: string;
-  name: string;
-  category: string;
-  lat: number;
-  lng: number;
-}
-
-export interface Sponsor {
-  id: string;
-  name: string;
-  type: "INDUSTRY" | "DISTRIBUTOR";
-}
+export type FeePayer = "CUSTOMER" | "MERCHANT";
 
 export interface Wallet {
   id: string;
-  type: WalletType;
-  owner?: string;
-  source?: string;
-  target?: string;
+  type: string;
   balance: number;
   reserved: number;
   currency: string;
+  owner?: string;
+  source?: string;
+  target?: string;
 }
 
 export interface LedgerEntry {
   id: string;
   transactionId: string;
   walletId: string;
-  side: LedgerSide;
+  side: "CREDIT" | "DEBIT";
   amount: number;
   sourceType: TransactionType;
   sourceReference?: string;
@@ -88,7 +51,7 @@ export interface Campaign {
   discount: number;
   minCart: number;
   maxDiscount?: number;
-  status: CouponStatus;
+  status: "ACTIVE" | "PAUSED" | "ENDED";
 }
 
 export interface AuditEvent {
