@@ -3,9 +3,9 @@
 import { useToktoStore } from "@/store/toktoStore";
 import Link from "next/link";
 import { Activity, Shield, ArrowLeft, Ticket, DollarSign } from "lucide-react";
-import { getAuditLabel } from "@/lib/labels";
+import { getAuditLabel, getWalletLabel } from "@/lib/labels";
 import { brl } from "@/lib/money";
-import { getWalletLabel } from "@/lib/labels";
+import { formatDateTimeSeconds } from "@/lib/time";
 
 export default function AuditPage() {
   const { auditLog } = useToktoStore();
@@ -62,20 +62,13 @@ export default function AuditPage() {
             <p className="text-center text-gray-500 py-10">Nenhum evento registrado ainda.</p>
           ) : (
             auditLog.map((event) => (
-              <div
-                key={event.id}
-                className={`relative flex gap-4 rounded-lg border p-4 ${getColor(event.type)} transition-all hover:shadow-md`}
-              >
-                <div className="flex-shrink-0 mt-1">
-                  {getIcon(event.type)}
-                </div>
+              <div key={event.id} className={`relative flex gap-4 rounded-lg border p-4 ${getColor(event.type)} transition-all hover:shadow-md`}>
+                <div className="flex-shrink-0 mt-1">{getIcon(event.type)}</div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-mono text-gray-500">
-                      {getAuditLabel(event.type)}
-                    </span>
-                    <span className="text-xs text-gray-500">
-                      {new Date(event.timestamp).toLocaleString("pt-BR")}
+                    <span className="text-xs font-mono text-gray-500">{getAuditLabel(event.type)}</span>
+                    <span className="text-xs text-gray-500 font-mono">
+                      {formatDateTimeSeconds(event.timestamp)}
                     </span>
                   </div>
                   <p className="text-sm font-medium text-gray-900">{event.message}</p>
