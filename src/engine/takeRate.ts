@@ -1,4 +1,4 @@
-import { CONFIG } from "@/data/seed";
+import { CONFIG } from "@/data/config";   // ← era "@/data/seed"
 import { cents } from "@/lib/money";
 import { FeePayer, ProductMode } from "@/lib/types";
 
