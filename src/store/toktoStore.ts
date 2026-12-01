@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { Wallet, LedgerEntry, Campaign, AuditEvent } from "@/lib/types";
 import { buildSeed } from "@/data/seed";
 import { simulateSale } from "@/engine/simulator";
-import { issueCoupon, Coupon } from "@/engine/couponEngine";
+import { issueCoupon, redeemCoupon, Coupon } from "@/engine/couponEngine";
 import { findCrossSellCampaign } from "@/engine/crossSell";
 
 const seed = buildSeed();
@@ -19,7 +19,9 @@ interface ToktoState {
   totalPlatformRevenue: number;
   lastSale: any;
   lastCoupon: Coupon | null;
+  lastRedemption: any;
   processSale: (establishmentId: string, amount: number, mode: any, merchantWalletId: string) => void;
+  redeemLastCoupon: () => void;
 }
 
 export const useToktoStore = create<ToktoState>((set, get) => ({
@@ -36,12 +38,12 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
   totalPlatformRevenue: seed.totalPlatformRevenue,
   lastSale: null,
   lastCoupon: null,
+  lastRedemption: null,
 
   processSale: (establishmentId, amount, mode, merchantWalletId) => {
     const sim = simulateSale(establishmentId, amount, mode, merchantWalletId);
     const state = get();
 
-    // Aplica lançamentos da venda
     const wallets = state.wallets.map((w) => {
       const entries = sim.entries.flatMap((e) => [e.debit, e.credit]).filter((e) => e.walletId === w.id);
       if (entries.length === 0) return w;
@@ -51,7 +53,6 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
 
     const newLedger = sim.entries.flatMap((e) => [e.debit, e.credit]);
 
-    // Busca campanha cruzada elegível
     const campaign = findCrossSellCampaign(establishmentId, state.campaigns);
     let coupon: Coupon | null = null;
     let couponLedger: LedgerEntry[] = [];
@@ -63,7 +64,6 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
         coupon = issuance.coupon;
         couponLedger = [issuance.debitEntry, issuance.creditEntry];
 
-        // Atualiza saldo do cofre financiador (reserva)
         const updatedWallets = wallets.map((w) =>
           w.id === campaign.fundingWalletId
             ? { ...w, reserved: w.reserved + issuance.debitEntry.amount }
@@ -90,12 +90,12 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
           totalPlatformRevenue: Math.round((state.totalPlatformRevenue + sim.takeRateResult.platformRevenue) * 100) / 100,
           lastSale: sim,
           lastCoupon: issuance.coupon,
+          lastRedemption: null,
         });
         return;
       }
     }
 
-    // Sem cupom (sem campanha ou sem saldo)
     const noCouponAudit: AuditEvent = {
       id: `AUD_${Date.now()}`,
       timestamp: new Date().toISOString(),
@@ -114,6 +114,45 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       totalPlatformRevenue: Math.round((state.totalPlatformRevenue + sim.takeRateResult.platformRevenue) * 100) / 100,
       lastSale: sim,
       lastCoupon: null,
+      lastRedemption: null,
+    });
+  },
+
+  redeemLastCoupon: () => {
+    const state = get();
+    if (!state.lastCoupon || state.lastCoupon.status !== "ACTIVE") return;
+
+    const redemption = redeemCoupon(state.lastCoupon);
+    const now = new Date();
+
+    // Atualiza cupom na lista
+    const updatedCoupons = state.coupons.map((c) =>
+      c.id === redemption.coupon.id ? redemption.coupon : c
+    );
+
+    // Atualiza cofre da loja alvo (Farmácia)
+    const updatedWallets = state.wallets.map((w) =>
+      w.id === redemption.coupon.targetEstablishment
+        ? { ...w, balance: w.balance + redemption.creditEntry.amount }
+        : w
+    );
+
+    const newAudit: AuditEvent = {
+      id: `AUD_${Date.now()}`,
+      timestamp: now.toISOString(),
+      type: "COUPON_REDEEMED",
+      message: `Cupom resgatado em ${redemption.coupon.targetEstablishment} — dinheiro transferido do Fundo Coletivo`,
+      amount: redemption.creditEntry.amount,
+      walletId: redemption.coupon.targetEstablishment,
+    };
+
+    set({
+      wallets: updatedWallets,
+      ledger: [redemption.debitEntry, redemption.creditEntry, ...state.ledger],
+      coupons: updatedCoupons,
+      auditLog: [newAudit, ...state.auditLog],
+      lastRedemption: redemption,
+      lastCoupon: redemption.coupon,
     });
   },
 }));
