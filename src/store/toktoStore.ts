@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { Wallet, LedgerEntry, Campaign, AuditEvent } from "@/lib/types";
+import { Wallet, LedgerEntry, Campaign, AuditEvent, TransactionType } from "@/lib/types";
 import { buildSeed } from "@/data/seed";
 import { simulateSale } from "@/engine/simulator";
 import { issueCoupon, redeemCoupon, Coupon } from "@/engine/couponEngine";
@@ -186,7 +186,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
     const cents = Math.round(amount * 100);
 
     let targetWalletId: string;
-    let sourceType: string;
+    let sourceType: TransactionType;
 
     if (type === "ADS_MEDIA") {
       targetWalletId = "W_GENERAL_FUND";
