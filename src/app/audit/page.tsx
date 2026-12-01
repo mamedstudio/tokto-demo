@@ -2,7 +2,10 @@
 
 import { useToktoStore } from "@/store/toktoStore";
 import Link from "next/link";
-import { Activity, Shield, ArrowLeft, Ticket, DollarSign, CheckCircle } from "lucide-react";
+import { Activity, Shield, ArrowLeft, Ticket, DollarSign } from "lucide-react";
+import { getAuditLabel } from "@/lib/labels";
+import { brl } from "@/lib/money";
+import { getWalletLabel } from "@/lib/labels";
 
 export default function AuditPage() {
   const { auditLog } = useToktoStore();
@@ -30,9 +33,9 @@ export default function AuditPage() {
             <div>
               <h1 className="text-xl font-bold text-gray-900 flex items-center gap-2">
                 <Shield className="h-6 w-6 text-gray-700" />
-                TOKTO <span className="text-purple-600">Audit Trail</span>
+                TOKTO <span className="text-purple-600">Histórico de operações</span>
               </h1>
-              <p className="text-sm text-gray-500">Rastreabilidade imutável de todas as operações</p>
+              <p className="text-sm text-gray-500">Registro completo de todas as movimentações</p>
             </div>
           </div>
           <Link href="/simulator" className="text-sm text-purple-600 hover:underline">
@@ -47,9 +50,9 @@ export default function AuditPage() {
             <Shield className="h-4 w-4 text-amber-600" />
           </div>
           <div>
-            <h3 className="font-semibold text-amber-900">Modo Auditoria</h3>
+            <h3 className="font-semibold text-amber-900">Modo auditoria</h3>
             <p className="text-sm text-amber-800">
-              Este log registra cada evento do motor financeiro. Em produção, estes registros seriam assinados criptograficamente e enviados para um ledger imutável.
+              Este registro mostra cada evento do motor financeiro. Em produção, estes registros seriam assinados digitalmente e enviados para um livro-razão imutável.
             </p>
           </div>
         </div>
@@ -68,7 +71,9 @@ export default function AuditPage() {
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-xs font-mono text-gray-500">{event.id}</span>
+                    <span className="text-xs font-mono text-gray-500">
+                      {getAuditLabel(event.type)}
+                    </span>
                     <span className="text-xs text-gray-500">
                       {new Date(event.timestamp).toLocaleString("pt-BR")}
                     </span>
@@ -76,12 +81,12 @@ export default function AuditPage() {
                   <p className="text-sm font-medium text-gray-900">{event.message}</p>
                   {event.amount && (
                     <p className="text-xs text-gray-600 mt-1">
-                      Valor envolvido: <strong>R$ {event.amount.toFixed(2)}</strong>
+                      Valor envolvido: <strong>{brl(event.amount)}</strong>
                     </p>
                   )}
                   {event.walletId && (
                     <p className="text-xs text-gray-500 mt-1">
-                      Cofre afetado: <span className="font-mono">{event.walletId}</span>
+                      Cofre afetado: <span className="font-mono">{getWalletLabel(event.walletId)}</span>
                     </p>
                   )}
                 </div>
