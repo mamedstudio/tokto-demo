@@ -59,9 +59,9 @@ export function LedgerTable({ entries }: LedgerTableProps) {
                   {e.side === "CREDIT" ? "+" : "-"}
                   {brl(e.amount)}
                 </td>
-                <td className="px-6 py-3 text-xs text-gray-500">
-                  {new Date(e.createdAt).toLocaleTimeString("pt-BR")}
-                </td>
+               <td className="px-6 py-3 text-xs text-gray-500">
+               {e.createdAt.slice(11, 19)}   {/* ← era new Date(...).toLocaleTimeString(...) */}
+              </td>
               </tr>
             ))}
           </tbody>
