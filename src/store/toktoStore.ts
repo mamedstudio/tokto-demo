@@ -5,6 +5,7 @@ import { simulateSale } from "@/engine/simulator";
 import { issueCoupon, redeemCoupon, Coupon } from "@/engine/couponEngine";
 import { findCrossSellCampaign } from "@/engine/crossSell";
 import { brl } from "@/lib/money";
+import { nowISO } from "@/lib/time";
 
 const seed = buildSeed();
 
@@ -37,7 +38,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
   campaigns: seed.campaigns,
   coupons: [],
   auditLog: [
-    { id: "AUD_000", timestamp: "2026-11-25T00:00:00Z", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" },
+    { id: "AUD_000", timestamp: "2026-11-25T08:00:00", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" },
   ],
   totalVolume: seed.totalVolume,
   totalTakeRate: seed.totalTakeRate,
@@ -52,23 +53,21 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
     const state = get();
 
     const wallets = state.wallets.map((w) => {
-      const entries = sim.entries.flatMap((e) => [e.debit, e.credit]).filter((e) => e.walletId === w.id);
+      const entries = sim.entries.filter((e) => e.walletId === w.id);
       if (entries.length === 0) return w;
       const delta = entries.reduce((acc, e) => acc + (e.side === "CREDIT" ? e.amount : -e.amount), 0);
       return { ...w, balance: Math.round((w.balance + delta) * 100) / 100 };
     });
 
-    const newLedger = sim.entries.flatMap((e) => [e.debit, e.credit]);
+    const newLedger = sim.entries;
 
     const campaign = findCrossSellCampaign(establishmentId, state.campaigns);
-    let coupon: Coupon | null = null;
     let couponLedger: LedgerEntry[] = [];
 
     if (campaign) {
       const fundingWallet = wallets.find((w) => w.id === campaign.fundingWalletId);
       if (fundingWallet && fundingWallet.balance - fundingWallet.reserved > 0) {
         const issuance = issueCoupon(campaign, establishmentId, amount);
-        coupon = issuance.coupon;
         couponLedger = [issuance.debitEntry, issuance.creditEntry];
 
         const updatedWallets = wallets.map((w) =>
@@ -79,7 +78,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
 
         const newAudit: AuditEvent = {
           id: `AUD_${Date.now()}`,
-          timestamp: new Date().toISOString(),
+          timestamp: nowISO(),
           type: "COUPON_ISSUED",
           message: `Cupom cruzado emitido: ${establishmentId} → ${campaign.targetId} (${issuance.coupon.discountType === "PERCENTUAL" ? `${issuance.coupon.discountValue * 100}%` : `${issuance.coupon.discountValue}`})`,
           amount: issuance.debitEntry.amount,
@@ -105,7 +104,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
 
     const noCouponAudit: AuditEvent = {
       id: `AUD_${Date.now()}`,
-      timestamp: new Date().toISOString(),
+      timestamp: nowISO(),
       type: "SALE_SIMULATED",
       message: `Venda simulada em ${establishmentId}: R$ ${amount.toFixed(2)} → Take Rate R$ ${sim.takeRateResult.takeRateTotal.toFixed(2)}`,
       amount,
@@ -130,7 +129,6 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
     if (!state.lastCoupon || state.lastCoupon.status !== "ACTIVE") return;
 
     const redemption = redeemCoupon(state.lastCoupon);
-    const now = new Date();
     const targetWalletId = establishmentToWallet(redemption.coupon.targetEstablishment);
 
     const updatedCoupons = state.coupons.map((c) =>
@@ -145,7 +143,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
 
     const newAudit: AuditEvent = {
       id: `AUD_${Date.now()}`,
-      timestamp: now.toISOString(),
+      timestamp: nowISO(),
       type: "COUPON_REDEEMED",
       message: `Cupom resgatado em ${targetWalletId} — dinheiro transferido do Fundo Coletivo`,
       amount: redemption.creditEntry.amount,
@@ -169,7 +167,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       campaigns: seed.campaigns,
       coupons: [],
       auditLog: [
-        { id: "AUD_000", timestamp: "2026-11-25T00:00:00Z", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" },
+        { id: "AUD_000", timestamp: "2026-11-25T08:00:00", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" },
       ],
       totalVolume: seed.totalVolume,
       totalTakeRate: seed.totalTakeRate,
@@ -183,7 +181,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
 
   processDeposit: (type, amount, walletId) => {
     const state = get();
-    const now = new Date();
+    const ts = nowISO();
     const txId = `TX_DEP_${Date.now()}`;
     const cents = Math.round(amount * 100);
 
@@ -205,7 +203,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       side: "DEBIT",
       amount: cents,
       sourceType,
-      createdAt: now.toISOString(),
+      createdAt: ts,
     };
 
     const creditEntry: LedgerEntry = {
@@ -215,7 +213,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       side: "CREDIT",
       amount: cents,
       sourceType,
-      createdAt: now.toISOString(),
+      createdAt: ts,
     };
 
     const updatedWallets = state.wallets.map((w) =>
@@ -229,7 +227,7 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
 
     const newAudit: AuditEvent = {
       id: `AUD_${Date.now()}`,
-      timestamp: now.toISOString(),
+      timestamp: ts,
       type: "DEPOSIT_SIMULATED",
       message: auditMessage,
       amount,
