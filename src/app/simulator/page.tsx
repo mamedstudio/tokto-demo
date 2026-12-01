@@ -1,5 +1,6 @@
 "use client";
 import { SaleForm } from "@/components/simulator/SaleForm";
+import { DepositForm } from "@/components/simulator/DepositForm";
 import { CouponDisplay } from "@/components/simulator/CouponDisplay";
 import { useToktoStore } from "@/store/toktoStore";
 import { WalletTable } from "@/components/dashboard/WalletTable";
@@ -23,6 +24,7 @@ export default function Simulator() {
       </header>
       <div className="mx-auto max-w-7xl px-6 py-8 space-y-6">
         <SaleForm />
+        <DepositForm />
         {lastCoupon && <CouponDisplay coupon={lastCoupon} />}
         <div className={`rounded-xl p-4 text-center font-semibold ${balance.balanced ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
           {balance.balanced ? "✓ Ledger continua BALANCEADO após a simulação" : "✗ DESBALANCEADO"} — diferença: {balance.difference.toFixed(2)}
