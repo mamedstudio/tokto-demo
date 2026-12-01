@@ -162,4 +162,22 @@ export const useToktoStore = create<ToktoState>((set, get) => ({
       lastCoupon: redemption.coupon,
     });
   },
+  resetToSeed: () => {
+  set({
+    wallets: seed.wallets,
+    ledger: seed.ledger,
+    campaigns: seed.campaigns,
+    coupons: [],
+    auditLog: [
+      { id: "AUD_000", timestamp: "2026-11-25T00:00:00Z", type: "SYSTEM_INIT", message: "Sistema inicializado com seed contábil derivado do ledger" },
+    ],
+    totalVolume: seed.totalVolume,
+    totalTakeRate: seed.totalTakeRate,
+    totalCollectiveFund: seed.totalCollectiveFund,
+    totalPlatformRevenue: seed.totalPlatformRevenue,
+    lastSale: null,
+    lastCoupon: null,
+    lastRedemption: null,
+  });
+},
 }));
